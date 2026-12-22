@@ -19,7 +19,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:update": "UPDATE_GOLDEN=1 vitest run"
+    "test:update": "UPDATE_GOLDEN=1 vitest run",
+    "test:styles": "vitest run test/styles.test.ts"
   },
   "dependencies": {
     "ansuko": "^2.0.14"

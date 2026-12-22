@@ -7,16 +7,17 @@
 // - Old-format filters and functions, visibility, resampling, duplicates (an error even with the same value), mixed input
 // - Reading kebab-case keys and camelCase enum values
 // - ValidateLayers maps error positions back to kazamap keys; keys not in the spec are kept, and ToMaplibreLayers drops them with console.warn
+// - Whole style documents (ToMaplibreStyle / ToKazamapStyle)
 // - Fonts, opacity, representative color, legend symbol, default styles
 
 import _ from "ansuko"
-import { latest } from "@maplibre/maplibre-gl-style-spec"
+import { diff, latest } from "@maplibre/maplibre-gl-style-spec"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { afterAll, expect, test } from "vitest"
 import * as api from "../src"
 import {
-    type KazaLayer, type LayerSpecification, type ToMaplibreOptions, ApplyOpacity, FindStyleProperty, FontIssues, InitialStyle, JOINED_WORDS, KazaKeyOf, LAYER_TYPES,
-    LayerTypeOf, LegendSymbolOf, NormalizeLayer, RepresentativeColor, ResolveTextFont, SpecNameOf, StyleError, StyleNamesOf, StyleProperties, ToMaplibreLayers, ValidateLayers,
+    type KazaLayer, type KazaStyle, type LayerSpecification, type ToMaplibreOptions, ApplyOpacity, FindStyleProperty, FontIssues, InitialStyle, JOINED_WORDS, KazaKeyOf, LAYER_TYPES,
+    LayerTypeOf, LegendSymbolOf, NormalizeLayer, RepresentativeColor, ResolveTextFont, SpecNameOf, StyleError, StyleNamesOf, StyleProperties, ToKazamapStyle, ToMaplibreLayers, ToMaplibreStyle, ValidateLayers,
 } from "../src"
 
 const GOLDEN = new URL("./golden.json", import.meta.url)
@@ -50,6 +51,15 @@ const attempt = <T>(fn: () => T): T | { error: unknown } => {
     } catch (e) {
         if (e instanceof StyleError) return { error: e.issues }
         throw e
+    }
+}
+
+const attemptMessage = (fn: () => unknown): string | undefined => {
+    try {
+        fn()
+        return undefined
+    } catch (e) {
+        return (e as Error).message
     }
 }
 
@@ -578,6 +588,77 @@ const typed = [
 const kebab: KazaLayer = { id: "x", type: "fill", "outline-color": "#000" }
 // @ts-expect-error fill has no width (told apart by type)
 const wrong: KazaLayer = { id: "x", type: "fill", width: 3 }
+section("16 style documents (ToMaplibreStyle / ToKazamapStyle)", () => {
+    /** Everything outside layers must come out as it went in, including a key that is not in the spec */
+    const outside = {
+        version: 8 as const, name: "doc", metadata: { "my:key": 1 }, center: [139.7, 35.6] as [number, number], zoom: 10,
+        glyphs: "https://example.com/fonts/{fontstack}/{range}.pbf", sprite: "https://example.com/sprite",
+        sources: {
+            v: { type: "vector" as const, tiles: ["https://example.com/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 },
+            g: { type: "geojson" as const, lineMetrics: true, data: { type: "FeatureCollection" as const, features: [] } },
+            dem: { type: "raster-dem" as const, tiles: ["https://example.com/{z}/{x}/{y}.png"], tileSize: 256 },
+        },
+        terrain: { source: "dem", exaggeration: 1.5 }, sky: { "sky-color": "#88c" }, projection: { type: "globe" as const }, transition: { duration: 200, delay: 0 },
+        "x-unknown": { "keep-me": true },
+    }
+    const maplibre = {
+        ...outside,
+        layers: [
+            { id: "bg", type: "background", paint: { "background-color": "#fff" } },
+            { id: "road", type: "line", source: "v", "source-layer": "road", minzoom: 8, filter: ["==", ["get", "class"], "main"], layout: { "line-cap": "round", visibility: "none" }, paint: { "line-color": "#f5b800", "line-width": 2 } },
+            { id: "gradient", type: "line", source: "g", paint: { "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "red", 1, "blue"] } },
+            { id: "name", type: "symbol", source: "v", "source-layer": "place", layout: { "text-field": "{name}", "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#222" } },
+            { id: "shade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.3 } },
+        ],
+    }
+    const kazamap = {
+        ...outside,
+        layers: [
+            { id: "bg", type: "background", color: "#fff" },
+            { id: "road", type: "line", source: "v", sourceLayer: "road", minZoom: 8, filter: ["==", ["get", "class"], "main"], visibility: false, cap: "round", color: "#f5b800", width: 2 },
+            { id: "gradient", type: "line", source: "g", gradient: ["interpolate", ["linear"], ["line-progress"], 0, "red", 1, "blue"] },
+            { id: "name", type: "symbol", source: "v", sourceLayer: "place", textField: "{name}", textFont: ["Noto Sans Regular"], textColor: "#222" },
+            { id: "shade", type: "hillshade", source: "dem", exaggeration: 0.3 },
+        ],
+    } satisfies KazaStyle
+    const input = structuredClone(maplibre)
+    const kaza = ToKazamapStyle(maplibre)
+    check("16 MapLibre -> kazamap", _.isEqual(kaza, kazamap))
+    check("16 kazamap -> MapLibre", _.isEqual(ToMaplibreStyle(kazamap), maplibre) && diff(maplibre as any, ToMaplibreStyle(kaza)).length === 0)
+    check("16 a MapLibre style goes through unchanged", _.isEqual(ToMaplibreStyle(maplibre), maplibre))
+    check("16 both notations in one document", _.isEqual(ToMaplibreStyle({ ...outside, layers: kazamap.layers.map((l, i) => i % 2 ? maplibre.layers[i] : l) }), maplibre))
+    check("16 converting twice changes nothing", _.isEqual(ToKazamapStyle(kaza), kaza))
+    check("16 the order of the keys is kept", _.isEqual(Object.keys(kaza), Object.keys(maplibre)))
+    check("16 the input is not modified", _.isEqual(maplibre, input))
+
+    const parent = maplibre.layers[1]
+    const child = { id: "road-2", ref: "road", paint: { "line-color": "#000" } }
+    const resolved = { ...parent, id: "road-2", paint: { "line-color": "#000" } }
+    check("16 ref takes the parent's keys", _.isEqual(ToMaplibreStyle({ ...outside, layers: [parent, child] }).layers[1], resolved))
+    check("16 ref to a parent in kazamap format", _.isEqual(ToMaplibreStyle({ ...outside, layers: [kazamap.layers[1], child] }).layers[1], resolved))
+
+    const withLayers = (...layers: unknown[]) => attempt(() => ToMaplibreStyle({ ...outside, layers }))
+    const errors = {
+        "not an object": attempt(() => ToMaplibreStyle("https://example.com/style.json")),
+        "no layers": attempt(() => ToMaplibreStyle(outside)),
+        "the same property twice": withLayers(kazamap.layers[0], { ...kazamap.layers[1], paint: { "line-color": "#f5b800" } }),
+        "the same source-layer twice": withLayers({ ...kazamap.layers[1], "source-layer": "road" }),
+        "no type": withLayers({ id: "a", source: "v" }),
+        "value (position is the kazamap key)": withLayers({ ...kazamap.layers[1], width: "x" }),
+        "source not in the document": withLayers({ ...kazamap.layers[1], source: "nowhere" }),
+        "vector layer without sourceLayer": withLayers({ id: "a", type: "line", source: "v" }),
+        "duplicate id": withLayers(kazamap.layers[0], kazamap.layers[0]),
+        "ref to nothing": withLayers({ id: "a", ref: "nowhere" }),
+        "outside the layers": attempt(() => ToMaplibreStyle({ ...kazamap, sources: { ...outside.sources, bad: { type: "nope" } } })),
+        "no version": attempt(() => ToMaplibreStyle(_.omit(kazamap, ["version"]))),
+        "ToKazamapStyle: the same property twice": attempt(() => ToKazamapStyle({ ...outside, layers: [{ ...kazamap.layers[1], paint: { "line-color": "#f5b800" } }] })),
+    }
+    for (const [label, e] of Object.entries(errors)) check(`16 error: ${label}`, "error" in (e as object))
+    const outer = attemptMessage(() => ToMaplibreStyle(_.omit(kazamap, ["version"])))
+    check("16 the message of a problem outside the layers has no layer number", !!outer && !outer.includes("layers["))
+    result["16 style documents"] = { kazamap: kaza, errors, "message outside the layers": outer }
+})
+
 section("types (checked with tsc)", () => {
     result["types"] = { "writable": typed.length, "not writable": [wrong.type, kebab.type] }
 })
