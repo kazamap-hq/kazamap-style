@@ -121,6 +121,26 @@ import { cogProtocol } from "@geomatico/maplibre-cog-protocol"
 maplibregl.addProtocol("cog", cogProtocol)
 ```
 
+### Maps and layers saved in kazamap
+
+If you run [kazamap](https://github.com/kazamap-hq/kazamap), these read what was saved there.
+
+```ts
+import { LoadKazamapLayer, LoadKazamapMap } from "@kazamap/style/maplibre"
+
+// The whole map with its basemap, from a public link (https://map.example.com/p/<token>)
+const map = new Map({ container: "map" })
+await LoadKazamapMap(map, { server: "https://map.example.com", token: "<token>" })
+
+// Or one layer, on a map of your own whose style is loaded
+await LoadKazamapLayer(map, { server: "https://map.example.com", token: "<token>", before: "labels" })
+```
+
+- With `token`, the part after `/p/` of a public link, no sign-in is needed, and it works from a page on any site.
+- With `uid` instead, kazamap checks who asks, as on its own screen. The page must be on the same site as kazamap, or its `cors` setting must allow it. `request` is passed on to `fetch` (headers, signal). Do not put an API key in a page that others can open: they can take it.
+- `LoadKazamapMap` also takes the options of `map.setStyle`. `LoadKazamapLayer` returns the ids it added; `SetBasemap` keeps them.
+- They reject when the map or layer cannot be read. The map then stays as it is. What kazamap had to leave out is a warning in the console.
+
 ### Reading a style
 
 There are also functions that read a style: `RepresentativeColor` and `LegendSymbolOf` (what to show in a list or a legend), `ParseZoom` and `ParseData` (zoom and data-driven expressions), `ApplyOpacity` (one opacity for a whole layer), `ResolveTextFont` (fonts that the glyph server has) and `InitialStyle` (a default style for a geometry type).
