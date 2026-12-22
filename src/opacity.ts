@@ -10,8 +10,8 @@
 //   For a zoom interpolate / step, the opacity is multiplied into each stop's output; other expressions are wrapped as ["*", expression, opacity].
 //   An expression that uses zoom in any other form (inside coalesce, for example) is not multiplied and gets a console.warn.
 
-import { IsLayerType, StyleProperties } from "./names"
-import type { StyleLayerType } from "./types"
+import { IsLayerType, StyleProperties } from "./names.js"
+import type { StyleLayerType } from "./types.js"
 
 /** `*-opacity` per type (official spec name and default) */
 const opacityProps = new Map<StyleLayerType, { spec: string, default: number }[]>()

@@ -1,0 +1,17 @@
+{
+  // The type declarations of the published package (npm run build). The JavaScript comes from esbuild.
+  // NodeNext, so that an import without its extension is an error here instead of a missing type for users of NodeNext
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [],
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true
+  },
+  "include": ["src"],
+  "exclude": []
+}

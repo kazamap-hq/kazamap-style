@@ -10,10 +10,10 @@
 import _ from "ansuko"
 import { derefLayers, validateStyleMin } from "@maplibre/maplibre-gl-style-spec"
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec"
-import { EmitLayer, EmitLayers, IssueFromSpec, NormalizeInto } from "./layers"
-import type { Raw } from "./layers"
-import { StyleError } from "./types"
-import type { KazaLayer, KazaStyle, LayerSpecification, StyleIssue, StyleLayerType } from "./types"
+import { EmitLayer, EmitLayers, IssueFromSpec, NormalizeInto } from "./layers.js"
+import type { Raw } from "./layers.js"
+import { StyleError } from "./types.js"
+import type { KazaLayer, KazaStyle, LayerSpecification, StyleIssue, StyleLayerType } from "./types.js"
 
 /** Resolves `ref`. A layer whose parent is missing or broken is left as is (it has no type, so normalization reports it). */
 const resolveRefs = (layers: readonly unknown[]): unknown[] => {

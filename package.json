@@ -1,28 +1,55 @@
 {
   "name": "@kazamap/style",
   "version": "0.1.0",
-  "private": true,
   "description": "The kazamap style format for MapLibre: flat layers with short camelCase keys, converted to and from MapLibre layers.",
-  "keywords": ["maplibre", "maplibre-gl", "style", "map", "kazamap"],
+  "keywords": [
+    "maplibre",
+    "maplibre-gl",
+    "style",
+    "map",
+    "kazamap"
+  ],
   "homepage": "https://github.com/kazamap-hq/kazamap-style#readme",
-  "bugs": { "url": "https://github.com/kazamap-hq/kazamap-style/issues" },
+  "bugs": {
+    "url": "https://github.com/kazamap-hq/kazamap-style/issues"
+  },
   "license": "Apache-2.0",
   "author": "tasuku kazama",
-  "repository": { "type": "git", "url": "git+https://github.com/kazamap-hq/kazamap-style.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kazamap-hq/kazamap-style.git"
+  },
   "type": "module",
   "sideEffects": false,
-  "types": "./src/index.ts",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./src/index.ts", "default": "./src/index.ts" },
-    "./maplibre": { "types": "./src/maplibre.ts", "default": "./src/maplibre.ts" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./maplibre": {
+      "types": "./dist/maplibre.d.ts",
+      "default": "./dist/maplibre.js"
+    }
   },
-  "files": ["src", "LICENSE", "NOTICE"],
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && esbuild src/index.ts src/maplibre.ts --bundle --splitting --packages=external --format=esm --target=es2022 --sourcemap --outdir=dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:update": "UPDATE_GOLDEN=1 vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "test:styles": "vitest run test/styles.test.ts"
+    "test:styles": "vitest run test/styles.test.ts",
+    "test:package": "tsc -p test/package && node test/package/index.ts"
   },
   "dependencies": {
     "ansuko": "^2.0.14"
@@ -32,12 +59,15 @@
     "maplibre-gl": "^6.21.0"
   },
   "peerDependenciesMeta": {
-    "maplibre-gl": { "optional": true }
+    "maplibre-gl": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "27.2.0",
     "@types/node": "24.19.4",
     "@vitest/browser-playwright": "5.1.2",
+    "esbuild": "0.28.0",
     "maplibre-gl": "6.22.0",
     "playwright": "1.65.2",
     "typescript": "6.0.3",

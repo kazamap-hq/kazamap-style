@@ -16,11 +16,11 @@
 import _ from "ansuko"
 import { convertFilter, convertFunction, expression, isFunction, validateStyleMin } from "@maplibre/maplibre-gl-style-spec"
 import type { FilterSpecification, SourceSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec"
-import { ROOT_KEYS, FindStyleProperty, IsLayerType, KazaKeyOf, LayerTypeOf, NormalizeEnumValue, RootKeyOf, RootSpecNameOf, StyleProperties } from "./names"
-import type { StyleProperty } from "./names"
-import { FontIssues } from "./fonts"
-import { StyleError } from "./types"
-import type { KazaLayer, LayerSpecification, StyleIssue, StyleLayerType } from "./types"
+import { ROOT_KEYS, FindStyleProperty, IsLayerType, KazaKeyOf, LayerTypeOf, NormalizeEnumValue, RootKeyOf, RootSpecNameOf, StyleProperties } from "./names.js"
+import type { StyleProperty } from "./names.js"
+import { FontIssues } from "./fonts.js"
+import { StyleError } from "./types.js"
+import type { KazaLayer, LayerSpecification, StyleIssue, StyleLayerType } from "./types.js"
 
 export type Raw = Record<string, unknown>
 
