@@ -1,5 +1,5 @@
 {
-  // No output: the package is read as TypeScript by its users (vite, esbuild, tsx, tsc), so the flags here are at least as strict as theirs
+  // Type-checks the source and its tests, with no output: the package is built with esbuild and tsconfig.build.json (npm run build)
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023", "DOM"],
@@ -16,5 +16,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // Reads the built package (npm run test:package)
+  "exclude": ["test/package"]
 }

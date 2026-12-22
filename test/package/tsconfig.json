@@ -1,0 +1,7 @@
+{
+  // The built package as an app sees it: through "exports", with the strictest module resolution
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext" },
+  "include": ["."],
+  "exclude": []
+}

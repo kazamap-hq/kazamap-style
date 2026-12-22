@@ -6,9 +6,9 @@
 // Expressions are read the same way as ParseData and ParseZoom (ramp.ts). Drawing is left to the caller.
 
 import { Color } from "@maplibre/maplibre-gl-style-spec"
-import { FirstColor, RepresentativeColor } from "./color"
-import type { GeomKind } from "./initial"
-import { ParseData, ParseZoom } from "./ramp"
+import { FirstColor, RepresentativeColor } from "./color.js"
+import type { GeomKind } from "./initial.js"
+import { ParseData, ParseZoom } from "./ramp.js"
 
 export type LegendSymbolKind = "point" | "line" | "polygon"
 

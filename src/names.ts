@@ -18,7 +18,7 @@
 
 import _ from "ansuko"
 import { latest } from "@maplibre/maplibre-gl-style-spec"
-import type { StyleLayerType } from "./types"
+import type { StyleLayerType } from "./types.js"
 
 type Box = "paint" | "layout"
 

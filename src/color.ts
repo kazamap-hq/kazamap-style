@@ -1,8 +1,8 @@
 // Representative color of a layer (the color shown next to it in lists).
 
 import { Color } from "@maplibre/maplibre-gl-style-spec"
-import { IsLayerType, StyleProperties } from "./names"
-import { ParseData } from "./ramp"
+import { IsLayerType, StyleProperties } from "./names.js"
+import { ParseData } from "./ramp.js"
 
 const isColor = (v: unknown): v is string => typeof v === "string" && !!Color.parse(v)
 

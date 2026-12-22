@@ -8,10 +8,10 @@
 
 import _ from "ansuko"
 import type { Map as MaplibreMap, RequestTransformFunction, StyleSpecification, TransformStyleFunction } from "maplibre-gl"
-import { ToMaplibreLayers } from "./layers"
-import { ToMaplibreStyle } from "./style"
-import { StyleError } from "./types"
-import type { LayerSpecification, StyleIssue } from "./types"
+import { ToMaplibreLayers } from "./layers.js"
+import { ToMaplibreStyle } from "./style.js"
+import { StyleError } from "./types.js"
+import type { LayerSpecification, StyleIssue } from "./types.js"
 
 /** Key in the metadata of a style: the ids that came with it ({ layers, sources }). Everything else on the map was added later */
 const BASEMAP_META = "kazamap:basemap"

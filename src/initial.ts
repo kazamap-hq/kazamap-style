@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification } from "@maplibre/maplibre-gl-style-spec"
-import { NormalizeLayer } from "./layers"
-import type { KazaLayer } from "./types"
+import { NormalizeLayer } from "./layers.js"
+import type { KazaLayer } from "./types.js"
 
 // Default styles for layers that have none. Highlighting belongs to the display side, so it is not here (LAYER_SIZES has the sizes to use for it).
 

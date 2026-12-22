@@ -1,6 +1,6 @@
 import { type LayerSpecification, isExpression } from "@maplibre/maplibre-gl-style-spec"
 import _ from "ansuko"
-import type { StyleIssue } from "./types"
+import type { StyleIssue } from "./types.js"
 
 // Validation of label fonts (text-font).
 // - Glyphs are served as static files, so font stacks cannot be combined: ["A", "B"] requests the pbf for "A,B" and gets 404, and MapLibre
