@@ -10,9 +10,9 @@
 // The run-time name table is built by names.ts from latest. Names that collide when the prefix is dropped (raster's resampling)
 // just overlap into one in the type, so they are left as is. Names made by joining words (JOINED_WORDS) have the same table in the type too.
 
-import type { ExpressionSpecification, LayerSpecification, TransitionSpecification } from "@maplibre/maplibre-gl-style-spec"
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification, TransitionSpecification } from "@maplibre/maplibre-gl-style-spec"
 
-export type { LayerSpecification } from "@maplibre/maplibre-gl-style-spec"
+export type { LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec"
 
 /** Layer types of the spec ("line" / "fill-extrusion" and so on) */
 export type StyleLayerType = LayerSpecification["type"]
@@ -50,12 +50,15 @@ export type KazaLayer = LayerSpecification extends infer L
     ? L extends LayerSpecification ? KazaLayerOf<L> : never
     : never
 
+/** A MapLibre style document whose layers are in kazamap format. Everything outside layers is the spec as is. */
+export type KazaStyle = Omit<StyleSpecification, "layers"> & { layers: KazaLayer[] }
+
 /**
  * A problem found by normalization or validation. path is the position inside the layer (kazamap format keys, e.g. ["color"], ["width", 3], ["filter"], ["minZoom"]).
  * Used for the red line in the UI, markers in the JSON tab, and the API's 400 invalid_style.
  */
 export interface StyleIssue {
-    /** Position in the input array */
+    /** Position in the input array. -1 when the problem is outside the layers (path is empty, and message has the position) */
     layer: number
     path: (string | number)[]
     /**
@@ -73,7 +76,7 @@ export class StyleError extends Error {
     issues: StyleIssue[]
 
     constructor(issues: StyleIssue[]) {
-        super(issues.map(i => `layers[${i.layer}]${i.path.map(p => typeof p === "number" ? `[${p}]` : `.${p}`).join("")}: ${i.message}`).join("\n"))
+        super(issues.map(i => i.layer < 0 ? i.message : `layers[${i.layer}]${i.path.map(p => typeof p === "number" ? `[${p}]` : `.${p}`).join("")}: ${i.message}`).join("\n"))
         this.name = "StyleError"
         this.issues = issues
     }

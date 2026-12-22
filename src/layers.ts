@@ -4,6 +4,7 @@
 //   Old-form filters and functions use the official convertFilter / convertFunction. Keys are camelCase (spec names and the older kebab-case keys are read too; see names.ts).
 //   Writing the same property in two or more ways is an error even if the values are the same.
 //   enum values are aligned to the spec values (camelCase "topLeft" is read too).
+// - EmitLayer / EmitLayers / NormalizeInto / IssueFromSpec are shared with style.ts (whole style documents) and are not part of the public API.
 // - ToMaplibreLayers: produces maplibre LayerSpecification[] (paint and layout are sorted by the spec's layout_* and paint_*).
 // - ValidateLayers: converts, runs the official validateStyleMin, and returns errors with positions mapped back to kazamap keys (fonts are checked in fonts.ts).
 //
@@ -21,7 +22,7 @@ import { FontIssues } from "./fonts"
 import { StyleError } from "./types"
 import type { KazaLayer, LayerSpecification, StyleIssue, StyleLayerType } from "./types"
 
-type Raw = Record<string, unknown>
+export type Raw = Record<string, unknown>
 
 const VISIBILITY: Record<string, boolean> = { visible: true, none: false }
 
@@ -51,7 +52,7 @@ const convertLegacyFilter = (filter: unknown) => {
 }
 
 /** Turns one layer into kazamap format. Problems are added to issues (undefined if type cannot be decided). */
-const normalize = (input: unknown, index: number, issues: StyleIssue[]): Raw | undefined => {
+export const NormalizeInto = (input: unknown, index: number, issues: StyleIssue[]): Raw | undefined => {
     const issue = (code: StyleIssue["code"], path: StyleIssue["path"], message: string) => issues.push({ layer: index, path, code, message })
     if (!_.isPlainObject(input)) {
         issue("invalid", [], "layer must be an object")
@@ -122,7 +123,7 @@ const normalize = (input: unknown, index: number, issues: StyleIssue[]): Raw | u
  */
 export const NormalizeLayer = (input: unknown, index = 0): KazaLayer => {
     const issues: StyleIssue[] = []
-    const layer = normalize(input, index, issues)
+    const layer = NormalizeInto(input, index, issues)
     if (!layer || issues.length > 0) throw new StyleError(issues)
     return layer as KazaLayer
 }
@@ -134,8 +135,11 @@ export interface ToMaplibreOptions {
     sourceLayer?: string
 }
 
-/** Normalized layer -> maplibre LayerSpecification. Keys not in the spec are not emitted and are added to ignored. */
-const emit = (layer: Raw, options: ToMaplibreOptions, ignored: string[] = []): LayerSpecification => {
+/**
+ * Normalized layer -> maplibre LayerSpecification. Keys not in the spec are not emitted and are added to ignored.
+ * Without options, source / source-layer are the ones written in the layer.
+ */
+export const EmitLayer = (layer: Raw, options?: ToMaplibreOptions, ignored: string[] = []): LayerSpecification => {
     const type = layer.type as StyleLayerType
     const out: Raw = {}
     const layout: Raw = {}
@@ -143,8 +147,8 @@ const emit = (layer: Raw, options: ToMaplibreOptions, ignored: string[] = []): L
     for (const k of ROOT_KEYS) {
         const spec = RootSpecNameOf(k)!
         if (k === "source" || k === "sourceLayer") {
-            if (type === "background") continue
-            const value = k === "source" ? options.sourceId : options.sourceLayer ?? layer[k]
+            if (options && type === "background") continue
+            const value = !options ? layer[k] : k === "source" ? options.sourceId : options.sourceLayer ?? layer[k]
             if (value !== undefined) out[spec] = value
         } else if (layer[k] !== undefined) {
             out[spec] = layer[k]
@@ -163,20 +167,23 @@ const emit = (layer: Raw, options: ToMaplibreOptions, ignored: string[] = []): L
     return out as unknown as LayerSpecification
 }
 
+/** Normalized layers -> maplibre LayerSpecification[]. Keys not in the spec are reported with console.warn. For options see EmitLayer. */
+export const EmitLayers = (layers: readonly Raw[], options?: ToMaplibreOptions): LayerSpecification[] => layers.map((l, i) => {
+    const ignored: string[] = []
+    const out = EmitLayer(l, options, ignored)
+    if (ignored.length > 0) console.warn(`[style] layers[${i}] (id: ${String(l.id)}, type: ${String(l.type)}): ignored properties not in the spec:`, ignored)
+    return out
+})
+
 /**
  * Layers in kazamap format (MapLibre format or a mix is fine) -> maplibre LayerSpecification[].
  * source / source-layer come from options (the sublayers of a saved layer draw that layer's tiles). StyleError if normalization fails.
  */
 export const ToMaplibreLayers = (layers: readonly unknown[], options: ToMaplibreOptions): LayerSpecification[] => {
     const issues: StyleIssue[] = []
-    const normalized = layers.map((l, i) => normalize(l, i, issues))
+    const normalized = layers.map((l, i) => NormalizeInto(l, i, issues))
     if (issues.length > 0) throw new StyleError(issues)
-    return normalized.map((l, i) => {
-        const ignored: string[] = []
-        const out = emit(l!, options, ignored)
-        if (ignored.length > 0) console.warn(`[style] layers[${i}] (id: ${String(l!.id)}, type: ${String(l!.type)}): ignored properties not in the spec:`, ignored)
-        return out
-    })
+    return EmitLayers(normalized as Raw[], options)
 }
 
 // ------------------------------------------------------------------ Validation
@@ -196,7 +203,7 @@ const validationSourceOf = (type: StyleLayerType): ToMaplibreOptions =>
 /** "layers[0].paint.line-width[3]: ..." -> layer position, position in kazamap keys, and message */
 const SPEC_ERROR = /^layers\[(\d+)\]((?:\.[^.[\]:\s]+|\[\d+\])*): ([\s\S]*)$/
 
-const issueFromSpec = (message: string, types: StyleLayerType[], indexes: number[]): StyleIssue => {
+export const IssueFromSpec = (message: string, types: readonly StyleLayerType[], indexes: readonly number[]): StyleIssue => {
     const m = SPEC_ERROR.exec(message)
     if (!m) return { layer: -1, path: [], code: "spec", message }
     const at = Number(m[1])
@@ -226,15 +233,15 @@ export const ValidateLayers = (layers: readonly unknown[], options: ValidateOpti
     const types: StyleLayerType[] = []
     const indexes: number[] = []
     layers.forEach((input, i) => {
-        const layer = normalize(input, i, issues)
+        const layer = NormalizeInto(input, i, issues)
         if (!layer) return
         const type = layer.type as StyleLayerType
         if (type === "symbol" && options.fonts) { issues.push(...FontIssues(layer.textFont, i, options.fonts)) }
-        emitted.push(emit(layer, validationSourceOf(type)))
+        emitted.push(EmitLayer(layer, validationSourceOf(type)))
         types.push(type)
         indexes.push(i)
     })
     const style: StyleSpecification = { version: 8, sources: VALIDATION_SOURCES, layers: emitted }
-    for (const e of validateStyleMin(style)) issues.push(issueFromSpec(e.message, types, indexes))
+    for (const e of validateStyleMin(style)) issues.push(IssueFromSpec(e.message, types, indexes))
     return _.sortBy(issues, i => i.layer)
 }

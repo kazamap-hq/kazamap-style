@@ -2911,6 +2911,270 @@
       "width": 1
     }
   },
+  "16 style documents": {
+    "kazamap": {
+      "version": 8,
+      "name": "doc",
+      "metadata": {
+        "my:key": 1
+      },
+      "center": [
+        139.7,
+        35.6
+      ],
+      "zoom": 10,
+      "glyphs": "https://example.com/fonts/{fontstack}/{range}.pbf",
+      "sprite": "https://example.com/sprite",
+      "sources": {
+        "v": {
+          "type": "vector",
+          "tiles": [
+            "https://example.com/{z}/{x}/{y}.pbf"
+          ],
+          "minzoom": 0,
+          "maxzoom": 14
+        },
+        "g": {
+          "type": "geojson",
+          "lineMetrics": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": []
+          }
+        },
+        "dem": {
+          "type": "raster-dem",
+          "tiles": [
+            "https://example.com/{z}/{x}/{y}.png"
+          ],
+          "tileSize": 256
+        }
+      },
+      "terrain": {
+        "source": "dem",
+        "exaggeration": 1.5
+      },
+      "sky": {
+        "sky-color": "#88c"
+      },
+      "projection": {
+        "type": "globe"
+      },
+      "transition": {
+        "duration": 200,
+        "delay": 0
+      },
+      "x-unknown": {
+        "keep-me": true
+      },
+      "layers": [
+        {
+          "id": "bg",
+          "type": "background",
+          "color": "#fff"
+        },
+        {
+          "id": "road",
+          "type": "line",
+          "source": "v",
+          "sourceLayer": "road",
+          "minZoom": 8,
+          "filter": [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "main"
+          ],
+          "visibility": false,
+          "cap": "round",
+          "color": "#f5b800",
+          "width": 2
+        },
+        {
+          "id": "gradient",
+          "type": "line",
+          "source": "g",
+          "gradient": [
+            "interpolate",
+            [
+              "linear"
+            ],
+            [
+              "line-progress"
+            ],
+            0,
+            "red",
+            1,
+            "blue"
+          ]
+        },
+        {
+          "id": "name",
+          "type": "symbol",
+          "source": "v",
+          "sourceLayer": "place",
+          "textField": "{name}",
+          "textFont": [
+            "Noto Sans Regular"
+          ],
+          "textColor": "#222"
+        },
+        {
+          "id": "shade",
+          "type": "hillshade",
+          "source": "dem",
+          "exaggeration": 0.3
+        }
+      ]
+    },
+    "errors": {
+      "not an object": {
+        "error": [
+          {
+            "layer": -1,
+            "path": [],
+            "code": "invalid",
+            "message": "style must be an object"
+          }
+        ]
+      },
+      "no layers": {
+        "error": [
+          {
+            "layer": -1,
+            "path": [],
+            "code": "invalid",
+            "message": "layers must be an array"
+          }
+        ]
+      },
+      "the same property twice": {
+        "error": [
+          {
+            "layer": 1,
+            "path": [
+              "color"
+            ],
+            "code": "duplicate",
+            "message": "\"color\" and \"paint.line-color\" are the same property"
+          }
+        ]
+      },
+      "the same source-layer twice": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [
+              "sourceLayer"
+            ],
+            "code": "duplicate",
+            "message": "\"sourceLayer\" and \"source-layer\" are the same property"
+          }
+        ]
+      },
+      "no type": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [
+              "type"
+            ],
+            "code": "missing_type",
+            "message": "missing required property \"type\""
+          }
+        ]
+      },
+      "value (position is the kazamap key)": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [
+              "width"
+            ],
+            "code": "spec",
+            "message": "number expected, string found"
+          }
+        ]
+      },
+      "source not in the document": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [],
+            "code": "spec",
+            "message": "source \"nowhere\" not found"
+          }
+        ]
+      },
+      "vector layer without sourceLayer": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [],
+            "code": "spec",
+            "message": "layer \"a\" must specify a \"source-layer\""
+          }
+        ]
+      },
+      "duplicate id": {
+        "error": [
+          {
+            "layer": 1,
+            "path": [],
+            "code": "spec",
+            "message": "duplicate layer id \"bg\", previously used at line undefined"
+          }
+        ]
+      },
+      "ref to nothing": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [
+              "type"
+            ],
+            "code": "missing_type",
+            "message": "missing required property \"type\""
+          }
+        ]
+      },
+      "outside the layers": {
+        "error": [
+          {
+            "layer": -1,
+            "path": [],
+            "code": "spec",
+            "message": "sources.bad.type: expected one of [vector, raster, raster-dem, geojson, video, image], \"nope\" found"
+          }
+        ]
+      },
+      "no version": {
+        "error": [
+          {
+            "layer": -1,
+            "path": [],
+            "code": "spec",
+            "message": "missing required property \"version\""
+          }
+        ]
+      },
+      "ToKazamapStyle: the same property twice": {
+        "error": [
+          {
+            "layer": 0,
+            "path": [
+              "color"
+            ],
+            "code": "duplicate",
+            "message": "\"color\" and \"paint.line-color\" are the same property"
+          }
+        ]
+      }
+    },
+    "message outside the layers": "missing required property \"version\""
+  },
   "types": {
     "writable": 3,
     "not writable": [
@@ -2953,7 +3217,9 @@
     "StyleNamesOf",
     "StyleProperties",
     "ToCamelCase",
+    "ToKazamapStyle",
     "ToMaplibreLayers",
+    "ToMaplibreStyle",
     "ValidateLayers"
   ]
 }

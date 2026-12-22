@@ -1,6 +1,6 @@
 # @kazamap/style
 
-The kazamap style format for [MapLibre](https://maplibre.org/): MapLibre layers that are flat, with short camelCase keys. This package reads the format, converts it to and from MapLibre layers, and validates it.
+The kazamap style format for [MapLibre](https://maplibre.org/): MapLibre layers that are flat, with short camelCase keys. This package reads the format, converts it to and from MapLibre layers and styles, and validates it.
 
 > Not on npm yet. The API may still change.
 
@@ -49,6 +49,34 @@ ValidateLayers([{ id: "a", type: "line", color: 3 }])
 
 `NormalizeLayer` and `ToMaplibreLayers` throw a `StyleError` (its `issues` has the list) when a layer has no known `type` or writes a property twice. A key that is not in the spec is kept in the kazamap format; `ToMaplibreLayers` leaves it out and says so with `console.warn`.
 
+### Whole styles
+
+A style document can have its layers in the kazamap format. Only `layers` changes: `version`, `sources`, `glyphs`, `sprite`, `terrain` and everything else outside it are written exactly as in MapLibre, and each layer names its own `source` and `sourceLayer`.
+
+```ts
+import { type KazaStyle, ToKazamapStyle, ToMaplibreStyle } from "@kazamap/style"
+
+const style = {
+    version: 8,
+    sources: { parcels: { type: "vector", url: "https://example.com/parcels.json" } },
+    layers: [
+        { id: "background", type: "background", color: "#f8f8f8" },
+        { id: "area", type: "fill", source: "parcels", sourceLayer: "parcels", color: "#1976d2", opacity: 0.25 },
+    ],
+} satisfies KazaStyle
+
+// kazamap format -> MapLibre style
+map.setStyle(ToMaplibreStyle(style))
+
+// MapLibre style -> the same style with its layers in the kazamap format
+const res = await fetch("https://tiles.openfreemap.org/styles/liberty")
+ToKazamapStyle(await res.json())
+```
+
+`ToMaplibreStyle` also takes a MapLibre style, or one that mixes the two notations. It validates the result with the spec's `validateStyleMin` and throws a `StyleError` when there is a problem, which MapLibre would not load either. A problem outside the layers has `layer: -1` in `issues`.
+
+### Reading a style
+
 There are also functions that read a style: `RepresentativeColor` and `LegendSymbolOf` (what to show in a list or a legend), `ParseZoom` and `ParseData` (zoom and data-driven expressions), `ApplyOpacity` (one opacity for a whole layer), `ResolveTextFont` (fonts that the glyph server has) and `InitialStyle` (a default style for a geometry type).
 
 ## Requirements
@@ -64,6 +92,9 @@ npm ci
 npm run typecheck
 npm test                # compares with test/golden.json
 npm run test:update     # rewrites test/golden.json after a change made on purpose
+
+# round trip of real MapLibre styles (files or URLs)
+STYLES="https://tiles.openfreemap.org/styles/liberty" npm run test:styles
 ```
 
 ## License

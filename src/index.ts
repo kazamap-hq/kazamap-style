@@ -6,6 +6,7 @@ export { JOINED_WORDS, LAYER_TYPES, ROOT_KEYS, FindStyleProperty, IsLayerType, K
 export type { StyleProperty } from "./names"
 export { NormalizeLayer, ToMaplibreLayers, ValidateLayers } from "./layers"
 export type { ToMaplibreOptions, ValidateOptions } from "./layers"
+export { ToKazamapStyle, ToMaplibreStyle } from "./style"
 export { FontIssues, ResolveTextFont } from "./fonts"
 export { RampColor, RepresentativeColor } from "./color"
 export { LegendSymbolOf } from "./symbol"
