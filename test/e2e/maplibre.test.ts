@@ -3,7 +3,7 @@
 import type { StyleSpecification } from "maplibre-gl"
 import { Map as MaplibreMap } from "maplibre-gl"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { AddLayers, SetBasemap, SetStyle } from "../../src/maplibre"
+import { AddLayers, LoadKazamapLayer, LoadKazamapMap, SetBasemap, SetStyle } from "../../src/maplibre"
 import { type KazaStyle, StyleError } from "../../src"
 
 const box = (west: number, south: number, east: number, north: number) => ({
@@ -246,5 +246,81 @@ describe("AddLayers", () => {
         expect(add({ id: "b", type: "line" }, { before: "nowhere" })).toThrow("Layer \"nowhere\" (before) is not on the map")
         expect(ids(map)).toEqual(before)
         expect(() => AddLayers(open(), [AREA], { source: "land" })).toThrow("not loaded")
+    })
+})
+
+describe("LoadKazamapMap, LoadKazamapLayer", () => {
+    const SERVER = "https://map.example.com"
+    const exported = <T extends object>(kind: string, doc: T, issues: object[] = []) => ({ ...doc, metadata: { "kazamap:export": { kind, issues } } })
+    /** Answers in JSON5, as kazamap does */
+    const answer = (doc: unknown, status = 200) => {
+        const fetched = vi.fn<typeof fetch>(async () => new Response(`// a comment\n${JSON.stringify(doc).replace(/"version":/, "version:")}`, { status }))
+        vi.stubGlobal("fetch", fetched)
+        return fetched
+    }
+    const LAYER = exported("layer", { version: 8, glyphs: "https://map.example.com/fonts/{fontstack}/{range}.pbf", sources: { "kz-a": PARCELS }, layers: [{ ...AREA, id: "kz-a-fill", source: "kz-a" }] })
+    afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+    it("loads a map by uid, the same as SetStyle, with its saved view", async () => {
+        const doc = exported("map", { ...NIGHT, center: [10, 5], zoom: 3 })
+        const fetched = answer(doc)
+        const container = document.createElement("div")
+        container.style.cssText = "position:absolute;left:0;top:0;width:400px;height:300px"
+        document.body.append(container)
+        const map = new MaplibreMap({ container, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true } })
+        maps.push(map)
+        const request = { headers: { "X-Test": "1" } }
+        await LoadKazamapMap(map, { server: `${SERVER}/`, uid: "ABCD-1", request })
+        expect(fetched).toHaveBeenCalledExactlyOnceWith(`${SERVER}/api/maps/ABCD-1/style.json5`, request)
+        await map.once("load")
+        expect(ids(map)).toEqual(["background", "ground", "coast"])
+        expect([map.getCenter().lng, map.getCenter().lat, map.getZoom()]).toEqual([10, 5, 3])
+    })
+
+    it("adds a layer by the token of a public link, and SetBasemap keeps it", async () => {
+        const fetched = answer(LAYER)
+        const map = await opened()
+        SetStyle(map, DAY)
+        expect(await LoadKazamapLayer(map, { server: SERVER, token: "tok", before: "land" })).toEqual(["kz-a-fill"])
+        expect(fetched.mock.calls[0][0]).toBe(`${SERVER}/api/public/tok/style.json5`)
+        expect(ids(map)).toEqual(["background", "kz-a-fill", "land"])
+        expect(map.getStyle().glyphs).toBe(LAYER.glyphs)
+        SetBasemap(map, NIGHT)
+        expect(ids(map)).toEqual(["background", "ground", "coast", "kz-a-fill"])
+        await expect(LoadKazamapLayer(map, { server: SERVER, token: "tok" })).rejects.toThrow("already has a layer")
+    })
+
+    it("keeps the glyphs the map has, and refuses another source with the same id", async () => {
+        answer(LAYER)
+        const glyphs = "https://own.example/{fontstack}/{range}.pbf"
+        const map = await opened({ version: 8, glyphs, sources: {}, layers: [] })
+        await LoadKazamapLayer(map, { server: SERVER, uid: "L" })
+        expect(map.getStyle().glyphs).toBe(glyphs)
+        const other = await opened({ version: 8, sources: { "kz-a": LAND }, layers: [] })
+        await expect(LoadKazamapLayer(other, { server: SERVER, uid: "L" })).rejects.toThrow("another source")
+        expect(ids(other)).toEqual([])
+    })
+
+    it("rejects without touching the map, and does not repeat the token", async () => {
+        const map = await opened()
+        SetStyle(map, DAY)
+        const before = map.getStyle()
+        answer({ result: false, reason: "public_url_required" }, 409)
+        await expect(LoadKazamapMap(map, { server: SERVER, token: "secret-token" })).rejects.toThrow(/^(?!.*secret-token).*409 public_url_required$/)
+        answer(LAYER)
+        await expect(LoadKazamapMap(map, { server: SERVER, token: "t" })).rejects.toThrow("Use LoadKazamapLayer")
+        answer(DAY)
+        await expect(LoadKazamapMap(map, { server: SERVER, token: "t" })).rejects.toThrow("not a style of kazamap")
+        vi.stubGlobal("fetch", async () => new Response("<html></html>"))
+        await expect(LoadKazamapMap(map, { server: SERVER, token: "t" })).rejects.toThrow("not a style of kazamap")
+        await expect(LoadKazamapMap(map, { server: SERVER } as never)).rejects.toThrow("either uid or token")
+        expect(map.getStyle()).toEqual(before)
+    })
+
+    it("warns about what kazamap left out", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+        answer({ ...LAYER, metadata: { "kazamap:export": { kind: "layer", issues: [{ level: "warning", message: "left out" }, { level: "info", message: "fine" }] } } })
+        await LoadKazamapLayer(await opened(), { server: SERVER, uid: "L" })
+        expect(warn.mock.calls).toEqual([["[kazamap] left out"]])
     })
 })
