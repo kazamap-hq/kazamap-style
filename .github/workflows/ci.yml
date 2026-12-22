@@ -1,4 +1,4 @@
-# Type check and golden test
+# Type check, golden test, and the MapLibre adapter on a real map in Chromium
 name: CI
 
 on:
@@ -28,3 +28,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Install Chromium for the E2E tests
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
